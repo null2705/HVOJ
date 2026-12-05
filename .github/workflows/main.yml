@@ -1,4 +1,4 @@
-name: Build HVOJ Offline App (Windows & macOS)
+name: Build HVOJ App (EXE & DMG)
 
 on:
   workflow_dispatch:
@@ -25,7 +25,7 @@ jobs:
         if: runner.os == 'Windows'
         run: git config --system core.protectNTFS false
 
-      - name: Checkout HVOJ source
+      - name: Checkout repo
         uses: actions/checkout@v4
         with:
           sparse-checkout: |
@@ -38,45 +38,72 @@ jobs:
         with:
           node-version: 22
 
-      - name: Prepare Electron Wrapper & Build
+      - name: Prepare Electron & Build
         shell: bash
         run: |
           if [ ! -f "package.json" ]; then
             npm init -y
           fi
 
-          # Tu dong tim file index.html trong repo
-          HTML_FILE=$(find . -maxdepth 3 -name "index.html" -not -path "./node_modules/*" | head -n 1)
+          # Neu chua co file html chinh thi tao trang tam de app mo duoc
+          HTML_FILE=$(find . -maxdepth 3 -name "index.html" -not -path "./node_modules/*" -not -path "./dist/*" | head -n 1)
           if [ -z "$HTML_FILE" ]; then
-            echo "Khong tim thay index.html trong repo!"
-            exit 1
+            cat <<EOF > hvoj-home.html
+          <!DOCTYPE html>
+          <html lang="vi">
+          <head>
+            <meta charset="UTF-8" />
+            <title>HVOJ</title>
+            <style>
+              body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+              .box { max-width: 520px; padding: 32px; border-radius: 12px; background: #1e293b; text-align: center; }
+              h1 { margin-top: 0; color: #38bdf8; }
+              p { color: #cbd5e1; line-height: 1.5; }
+            </style>
+          </head>
+          <body>
+            <div class="box">
+              <h1>HVOJ Desktop</h1>
+              <p>Ứng dụng đã được đóng gói thành công. Hiện chưa cấu hình địa chỉ server backend &amp; bộ chấm bài.</p>
+            </div>
+          </body>
+          </html>
+          EOF
+            HTML_FILE="hvoj-home.html"
           fi
 
-          # Tao file main.js cho Electron neu repo chua co
-          if [ ! -f "main.js" ] && [ ! -f "electron.js" ]; then
-            cat <<EOF > electron-main.js
+          cat <<EOF > electron-main.js
           const { app, BrowserWindow } = require('electron');
           const path = require('path');
+
           app.whenReady().then(() => {
-            const win = new BrowserWindow({ width: 1280, height: 800, title: 'HVOJ' });
+            const win = new BrowserWindow({
+              width: 1280,
+              height: 800,
+              title: 'HVOJ',
+              autoHideMenuBar: false
+            });
             win.loadFile(path.join(__dirname, '${HTML_FILE#./}'));
           });
-          app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+
+          app.on('window-all-closed', () => {
+            if (process.platform !== 'darwin') app.quit();
+          });
           EOF
-            node -e '
-              const fs = require("fs");
-              const pkg = JSON.parse(fs.readFileSync("package.json"));
-              pkg.main = "electron-main.js";
-              pkg.name = "hvoj";
-              pkg.productName = "HVOJ";
-              pkg.build = {
-                appId: "com.hvoj.app",
-                productName: "HVOJ",
-                files: ["**/*", "!out/**"]
-              };
-              fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2));
-            '
-          fi
+
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json"));
+            pkg.name = "hvoj";
+            pkg.productName = "HVOJ";
+            pkg.main = "electron-main.js";
+            pkg.build = {
+              appId: "com.hvoj.desktop",
+              productName: "HVOJ",
+              files: ["**/*", "!dist/**", "!out/**"]
+            };
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2));
+          '
 
           npm install --save-dev electron electron-builder
           ${{ matrix.build_cmd }}
