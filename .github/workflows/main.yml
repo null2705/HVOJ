@@ -1,12 +1,7 @@
-name: Build HVOJ App (EXE, DMG, DEB)
+name: Build HVOJ Offline App (Windows & macOS)
 
 on:
   workflow_dispatch:
-    inputs:
-      app_url:
-        description: 'URL web HVOJ (vi du: https://tinhoctre.vn)'
-        required: true
-        default: 'https://tinhoctre.vn'
 
 jobs:
   build:
@@ -15,49 +10,76 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            platform: windows
             artifact_name: HVOJ-Windows-exe
-            out_path: out/HVOJ-win32-x64
+            build_cmd: npx electron-builder --win --dir
+            out_path: dist/win-unpacked
           - os: macos-latest
-            platform: mac
             artifact_name: HVOJ-macOS-dmg
-            out_path: out/HVOJ.dmg
-          - os: ubuntu-latest
-            platform: linux
-            artifact_name: HVOJ-Linux-deb
-            out_path: out/HVOJ-linux-x64.deb
+            build_cmd: npx electron-builder --mac
+            out_path: dist/*.dmg
 
     runs-on: ${{ matrix.os }}
 
     steps:
+      - name: Disable NTFS path check on Windows
+        if: runner.os == 'Windows'
+        run: git config --system core.protectNTFS false
+
+      - name: Checkout HVOJ source
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            /*
+            !/<desired bridge log path>
+          sparse-checkout-cone-mode: false
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Install Nativefier & Linux Deb Packager
-        run: |
-          npm install -g nativefier
-          if [ "${{ matrix.os }}" = "ubuntu-latest" ]; then
-            npm install -g electron-installer-debian
-          fi
+      - name: Prepare Electron Wrapper & Build
         shell: bash
-
-      - name: Build HVOJ Desktop App
-        run: nativefier --name "HVOJ" --platform ${{ matrix.platform }} --show-menu-bar "${{ github.event.inputs.app_url }}" out/
-
-      - name: Package DMG on macOS
-        if: matrix.os == 'macos-latest'
         run: |
-          APP_PATH=$(find out -maxdepth 2 -name "HVOJ.app" | head -n 1)
-          hdiutil create -volname "HVOJ" -srcfolder "$APP_PATH" -ov -format UDZO out/HVOJ.dmg
+          if [ ! -f "package.json" ]; then
+            npm init -y
+          fi
 
-      - name: Package DEB on Ubuntu
-        if: matrix.os == 'ubuntu-latest'
-        run: |
-          electron-installer-debian --src out/HVOJ-linux-x64 --dest out/ --arch amd64 --options.name hvoj --options.productName "HVOJ"
-          DEB_FILE=$(find out -maxdepth 1 -name "*.deb" | head -n 1)
-          mv "$DEB_FILE" out/HVOJ-linux-x64.deb
+          # Tu dong tim file index.html trong repo
+          HTML_FILE=$(find . -maxdepth 3 -name "index.html" -not -path "./node_modules/*" | head -n 1)
+          if [ -z "$HTML_FILE" ]; then
+            echo "Khong tim thay index.html trong repo!"
+            exit 1
+          fi
+
+          # Tao file main.js cho Electron neu repo chua co
+          if [ ! -f "main.js" ] && [ ! -f "electron.js" ]; then
+            cat <<EOF > electron-main.js
+          const { app, BrowserWindow } = require('electron');
+          const path = require('path');
+          app.whenReady().then(() => {
+            const win = new BrowserWindow({ width: 1280, height: 800, title: 'HVOJ' });
+            win.loadFile(path.join(__dirname, '${HTML_FILE#./}'));
+          });
+          app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+          EOF
+            node -e '
+              const fs = require("fs");
+              const pkg = JSON.parse(fs.readFileSync("package.json"));
+              pkg.main = "electron-main.js";
+              pkg.name = "hvoj";
+              pkg.productName = "HVOJ";
+              pkg.build = {
+                appId: "com.hvoj.app",
+                productName: "HVOJ",
+                files: ["**/*", "!out/**"]
+              };
+              fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2));
+            '
+          fi
+
+          npm install --save-dev electron electron-builder
+          ${{ matrix.build_cmd }}
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
