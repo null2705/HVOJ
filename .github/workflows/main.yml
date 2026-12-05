@@ -1,0 +1,47 @@
+name: Package HVOJ App (EXE, DMG, DEB)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+            artifact_name: HVOJ-Windows-exe
+            out_path: out/HVOJ-win32-x64
+          - os: macos-latest
+            platform: mac
+            artifact_name: HVOJ-macOS-app
+            out_path: out/HVOJ-darwin-x64
+          - os: ubuntu-latest
+            platform: linux
+            artifact_name: HVOJ-Linux
+            out_path: out/HVOJ-linux-x64
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Nativefier
+        run: npm install -g nativefier
+
+      - name: Build HVOJ Desktop App
+        run: nativefier --name "HVOJ" --platform ${{ matrix.platform }} "https://github.com/null2705/HVOJ" out/
+
+      - name: Package DMG on macOS
+        if: matrix.os == 'macos-latest'
+        run: hdiutil create -volname "HVOJ" -srcfolder out/HVOJ-darwin-x64/HVOJ.app -ov -format UDZO out/HVOJ.dmg
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: ${{ matrix.os == 'macos-latest' && 'out/HVOJ.dmg' || matrix.out_path }}
