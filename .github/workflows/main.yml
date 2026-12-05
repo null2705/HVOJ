@@ -1,7 +1,12 @@
-name: Package HVOJ App (EXE, DMG, DEB)
+name: Build HVOJ App (EXE, DMG, DEB)
 
 on:
   workflow_dispatch:
+    inputs:
+      app_url:
+        description: 'URL web HVOJ (vi du: https://tinhoctre.vn)'
+        required: true
+        default: 'https://tinhoctre.vn'
 
 jobs:
   build:
@@ -15,33 +20,47 @@ jobs:
             out_path: out/HVOJ-win32-x64
           - os: macos-latest
             platform: mac
-            artifact_name: HVOJ-macOS-app
-            out_path: out/HVOJ-darwin-x64
+            artifact_name: HVOJ-macOS-dmg
+            out_path: out/HVOJ.dmg
           - os: ubuntu-latest
             platform: linux
-            artifact_name: HVOJ-Linux
-            out_path: out/HVOJ-linux-x64
+            artifact_name: HVOJ-Linux-deb
+            out_path: out/HVOJ-linux-x64.deb
 
     runs-on: ${{ matrix.os }}
 
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
-      - name: Install Nativefier
-        run: npm install -g nativefier
+      - name: Install Nativefier & Linux Deb Packager
+        run: |
+          npm install -g nativefier
+          if [ "${{ matrix.os }}" = "ubuntu-latest" ]; then
+            npm install -g electron-installer-debian
+          fi
+        shell: bash
 
       - name: Build HVOJ Desktop App
-        run: nativefier --name "HVOJ" --platform ${{ matrix.platform }} "https://github.com/null2705/HVOJ" out/
+        run: nativefier --name "HVOJ" --platform ${{ matrix.platform }} --show-menu-bar "${{ github.event.inputs.app_url }}" out/
 
       - name: Package DMG on macOS
         if: matrix.os == 'macos-latest'
-        run: hdiutil create -volname "HVOJ" -srcfolder out/HVOJ-darwin-x64/HVOJ.app -ov -format UDZO out/HVOJ.dmg
+        run: |
+          APP_PATH=$(find out -maxdepth 2 -name "HVOJ.app" | head -n 1)
+          hdiutil create -volname "HVOJ" -srcfolder "$APP_PATH" -ov -format UDZO out/HVOJ.dmg
+
+      - name: Package DEB on Ubuntu
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          electron-installer-debian --src out/HVOJ-linux-x64 --dest out/ --arch amd64 --options.name hvoj --options.productName "HVOJ"
+          DEB_FILE=$(find out -maxdepth 1 -name "*.deb" | head -n 1)
+          mv "$DEB_FILE" out/HVOJ-linux-x64.deb
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact_name }}
-          path: ${{ matrix.os == 'macos-latest' && 'out/HVOJ.dmg' || matrix.out_path }}
+          path: ${{ matrix.out_path }}
