@@ -1,4 +1,4 @@
-name: Build HVOJ App (EXE & DMG)
+name: Build HVOJ App With Local Judge
 
 on:
   workflow_dispatch:
@@ -38,52 +38,158 @@ jobs:
         with:
           node-version: 22
 
-      - name: Prepare Electron & Build
+      - name: Prepare HVOJ App + Judge & Build
         shell: bash
         run: |
           if [ ! -f "package.json" ]; then
             npm init -y
           fi
 
-          # Neu chua co file html chinh thi tao trang tam de app mo duoc
-          HTML_FILE=$(find . -maxdepth 3 -name "index.html" -not -path "./node_modules/*" -not -path "./dist/*" | head -n 1)
-          if [ -z "$HTML_FILE" ]; then
-            cat <<EOF > hvoj-home.html
-          <!DOCTYPE html>
-          <html lang="vi">
-          <head>
-            <meta charset="UTF-8" />
-            <title>HVOJ</title>
-            <style>
-              body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
-              .box { max-width: 520px; padding: 32px; border-radius: 12px; background: #1e293b; text-align: center; }
-              h1 { margin-top: 0; color: #38bdf8; }
-              p { color: #cbd5e1; line-height: 1.5; }
-            </style>
-          </head>
-          <body>
-            <div class="box">
-              <h1>HVOJ Desktop</h1>
-              <p>Ứng dụng đã được đóng gói thành công. Hiện chưa cấu hình địa chỉ server backend &amp; bộ chấm bài.</p>
-            </div>
-          </body>
-          </html>
-          EOF
-            HTML_FILE="hvoj-home.html"
-          fi
+          cat <<'EOF' > preload.js
+          const { contextBridge, ipcRenderer } = require('electron');
 
-          cat <<EOF > electron-main.js
-          const { app, BrowserWindow } = require('electron');
+          contextBridge.exposeInMainWorld('hvojJudge', {
+            runJudge: (payload) => ipcRenderer.invoke('run-judge', payload)
+          });
+          EOF
+
+          cat <<'EOF' > electron-main.js
+          const { app, BrowserWindow, ipcMain } = require('electron');
           const path = require('path');
+          const fs = require('fs');
+          const os = require('os');
+          const { execFile, spawn } = require('child_process');
+
+          function runProcess(cmd, args, inputData, timeoutMs) {
+            return new Promise((resolve) => {
+              const child = spawn(cmd, args, { windowsHide: true });
+              let stdout = '';
+              let stderr = '';
+              let finished = false;
+
+              const timer = setTimeout(() => {
+                if (!finished) {
+                  finished = true;
+                  child.kill();
+                  resolve({ timedOut: true, code: null, stdout, stderr });
+                }
+              }, timeoutMs);
+
+              child.stdout.on('data', (d) => { stdout += d.toString(); });
+              child.stderr.on('data', (d) => { stderr += d.toString(); });
+
+              child.on('error', (err) => {
+                if (!finished) {
+                  finished = true;
+                  clearTimeout(timer);
+                  resolve({ timedOut: false, code: -1, stdout, stderr: err.message });
+                }
+              });
+
+              child.on('close', (code) => {
+                if (!finished) {
+                  finished = true;
+                  clearTimeout(timer);
+                  resolve({ timedOut: false, code, stdout, stderr });
+                }
+              });
+
+              if (inputData !== undefined && inputData !== null) {
+                child.stdin.write(inputData);
+              }
+              child.stdin.end();
+            });
+          }
+
+          function normalizeText(s) {
+            return (s || '').replace(/\r\n/g, '\n').trim();
+          }
+
+          ipcMain.handle('run-judge', async (_event, { lang, code, input, expected, timeLimit }) => {
+            const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hvoj-judge-'));
+            const tl = Math.max(100, Math.min(10000, Number(timeLimit) || 1000));
+
+            try {
+              if (!code || !code.trim()) {
+                return { verdict: 'CE', detail: 'Mã nguồn đang trống.' };
+              }
+
+              if (lang === 'cpp') {
+                const srcFile = path.join(tmpDir, 'sol.cpp');
+                const binFile = path.join(tmpDir, process.platform === 'win32' ? 'sol.exe' : 'sol');
+                fs.writeFileSync(srcFile, code, 'utf8');
+
+                await new Promise((resolve) => {
+                  execFile('g++', [srcFile, '-O2', '-std=c++17', '-o', binFile], { timeout: 10000 }, (err, _out, errOut) => {
+                    resolve({ err, errOut });
+                  });
+                });
+
+                if (!fs.existsSync(binFile)) {
+                  return {
+                    verdict: 'CE',
+                    detail: 'Biên dịch thất bại (kiểm tra g++ đã cài chưa hoặc lỗi cú pháp C++).'
+                  };
+                }
+
+                const res = await runProcess(binFile, [], input, tl);
+                if (res.timedOut) {
+                  return { verdict: 'TLE', detail: `Vượt quá giới hạn thời gian ${tl}ms.` };
+                }
+                if (res.code !== 0) {
+                  return { verdict: 'RE', detail: res.stderr || `Thoát với mã ${res.code}` };
+                }
+
+                const got = normalizeText(res.stdout);
+                const exp = normalizeText(expected);
+                const verdict = got === exp ? 'AC' : 'WA';
+                return {
+                  verdict,
+                  output: res.stdout,
+                  expected: expected,
+                  detail: verdict === 'AC' ? 'Khớp kết quả mong đợi.' : 'Kết quả chưa khớp Expected Output.'
+                };
+              } else {
+                const pyFile = path.join(tmpDir, 'sol.py');
+                fs.writeFileSync(pyFile, code, 'utf8');
+                const pyCmd = process.platform === 'win32' ? 'python' : 'python3';
+                const res = await runProcess(pyCmd, [pyFile], input, tl);
+
+                if (res.timedOut) {
+                  return { verdict: 'TLE', detail: `Vượt quá giới hạn thời gian ${tl}ms.` };
+                }
+                if (res.code !== 0) {
+                  return { verdict: 'RE', detail: res.stderr || `Thoát với mã ${res.code}` };
+                }
+
+                const got = normalizeText(res.stdout);
+                const exp = normalizeText(expected);
+                const verdict = got === exp ? 'AC' : 'WA';
+                return {
+                  verdict,
+                  output: res.stdout,
+                  expected: expected,
+                  detail: verdict === 'AC' ? 'Khớp kết quả mong đợi.' : 'Kết quả chưa khớp Expected Output.'
+                };
+              }
+            } finally {
+              fs.rmSync(tmpDir, { recursive: true, force: true });
+            }
+          });
 
           app.whenReady().then(() => {
             const win = new BrowserWindow({
-              width: 1280,
-              height: 800,
-              title: 'HVOJ',
-              autoHideMenuBar: false
+              width: 1180,
+              height: 820,
+              title: 'HVOJ - Chấm Bài Trực Tiếp',
+              autoHideMenuBar: false,
+              webPreferences: {
+                preload: path.join(__dirname, 'preload.js'),
+                contextIsolation: true,
+                nodeIntegration: false
+              }
             });
-            win.loadFile(path.join(__dirname, '${HTML_FILE#./}'));
+            win.loadFile(path.join(__dirname, 'judge-ui.html'));
           });
 
           app.on('window-all-closed', () => {
@@ -91,14 +197,125 @@ jobs:
           });
           EOF
 
+          cat <<'EOF' > judge-ui.html
+          <!DOCTYPE html>
+          <html lang="vi">
+          <head>
+            <meta charset="UTF-8" />
+            <title>HVOJ - Chấm Bài Trực Tiếp</title>
+            <style>
+              body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 20px; }
+              .wrap { max-width: 1020px; margin: 0 auto; }
+              .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 18px; margin-bottom: 14px; }
+              h1 { margin: 0 0 12px; font-size: 20px; color: #38bdf8; }
+              .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+              .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+              select, input, textarea { background: #0f172a; color: #f8fafc; border: 1px solid #475569; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+              textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, Consolas, monospace; }
+              #codeBox { height: 220px; }
+              .ioBox { height: 110px; }
+              button { background: #0284c7; color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 600; cursor: pointer; }
+              button:hover { background: #0369a1; }
+              .verdict { font-weight: 700; padding: 4px 10px; border-radius: 6px; background: #334155; }
+              .AC { background: #14532d; color: #86efac; }
+              .WA, .CE, .RE, .TLE { background: #7f1d1d; color: #fca5a5; }
+              .out { background: #020617; border-radius: 8px; padding: 12px; font-family: ui-monospace, Consolas, monospace; font-size: 13px; white-space: pre-wrap; min-height: 70px; }
+            </style>
+          </head>
+          <body>
+            <div class="wrap">
+              <div class="card">
+                <h1>HVOJ • Chấm Bài Trực Tiếp Trên App</h1>
+                <div class="row">
+                  <label>Ngôn ngữ:
+                    <select id="lang">
+                      <option value="cpp">C++17 (g++)</option>
+                      <option value="python">Python</option>
+                    </select>
+                  </label>
+                  <label>Time Limit (ms):
+                    <input id="timeLimit" type="number" value="1000" min="100" max="10000" step="100" style="width:95px;" />
+                  </label>
+                  <button id="btnJudge" onclick="submitJudge()">Chấm bài</button>
+                  <span id="verdictBadge" class="verdict">READY</span>
+                </div>
+                <textarea id="codeBox">#include <iostream>
+          using namespace std;
+
+          int main() {
+              long long a, b;
+              if (cin >> a >> b) {
+                  cout << (a + b) << "\n";
+              }
+              return 0;
+          }</textarea>
+              </div>
+
+              <div class="card grid2">
+                <div>
+                  <strong>Input</strong>
+                  <textarea id="inputBox" class="ioBox">5 7</textarea>
+                </div>
+                <div>
+                  <strong>Expected Output</strong>
+                  <textarea id="expectedBox" class="ioBox">12</textarea>
+                </div>
+              </div>
+
+              <div class="card">
+                <strong>Kết quả chấm</strong>
+                <div id="resultBox" class="out">Bấm "Chấm bài" để biên dịch và kiểm tra kết quả.</div>
+              </div>
+            </div>
+
+            <script>
+              async function submitJudge() {
+                const badge = document.getElementById('verdictBadge');
+                const resultBox = document.getElementById('resultBox');
+                const btn = document.getElementById('btnJudge');
+                badge.className = 'verdict';
+                badge.textContent = 'JUDGING...';
+                resultBox.textContent = 'Đang chạy trình biên dịch / thực thi...';
+                btn.disabled = true;
+
+                try {
+                  const res = await window.hvojJudge.runJudge({
+                    lang: document.getElementById('lang').value,
+                    code: document.getElementById('codeBox').value,
+                    input: document.getElementById('inputBox').value,
+                    expected: document.getElementById('expectedBox').value,
+                    timeLimit: document.getElementById('timeLimit').value
+                  });
+                  badge.className = 'verdict ' + res.verdict;
+                  badge.textContent = res.verdict;
+                  resultBox.textContent =
+                    'Trạng thái: ' + res.verdict + ' — ' + (res.detail || '') +
+                    (res.output !== undefined ? '\n\n[Output thực tế]\n' + res.output : '') +
+                    (res.expected !== undefined ? '\n[Expected Output]\n' + res.expected : '');
+                } catch (e) {
+                  badge.className = 'verdict CE';
+                  badge.textContent = 'ERR';
+                  resultBox.textContent = e.message || String(e);
+                } finally {
+                  btn.disabled = false;
+                }
+              }
+            </script>
+          </body>
+          </html>
+          EOF
+
           node -e '
             const fs = require("fs");
-            const pkg = JSON.parse(fs.readFileSync("package.json"));
-            pkg.name = "hvoj";
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            pkg.name = "hvoj-judge";
+            pkg.version = pkg.version || "1.0.0";
+            pkg.description = "HVOJ Desktop Judge App";
+            pkg.author = pkg.author || "HVOJ";
             pkg.productName = "HVOJ";
             pkg.main = "electron-main.js";
             pkg.build = {
-              appId: "com.hvoj.desktop",
+              appId: "com.hvoj.app",
               productName: "HVOJ",
               files: ["**/*", "!dist/**", "!out/**"]
             };
