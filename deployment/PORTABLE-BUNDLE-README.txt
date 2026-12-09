@@ -30,6 +30,6 @@ USEFUL COMMANDS:
 NOTES:
 - This bundle runs the web application and backend services in Docker; it is not
   a native Windows .exe/macOS .dmg installer.
-- The Judge service is optional and requires a correctly configured judge key
-  and compatible host support for the DMOJ judge image.
+- The judge01 service starts with the stack. It requires a valid JUDGE_KEY and a Linux host with Docker support for SYS_PTRACE.
+- The judge container is built into the bundle from the official DMOJ judge-server source and VNOI runtime image.
 - Change default passwords and secret keys before first use.
