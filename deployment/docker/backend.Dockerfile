@@ -12,7 +12,7 @@ WORKDIR /app
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-       build-essential pkg-config default-libmysqlclient-dev \
+       build-essential pkg-config git default-libmysqlclient-dev \
        libxml2-dev libxslt1-dev zlib1g-dev libjpeg62-turbo-dev \
        libffi-dev gettext \
     && rm -rf /var/lib/apt/lists/*
