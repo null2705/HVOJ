@@ -6,9 +6,8 @@ async function action(fn) {
 }
 async function refreshPath() {
   const p = await window.hvoj.bundlePath();
-  $('bundlePath').textContent = p || 'Chưa chọn thư mục bộ HVOJ';
+  $('bundlePath').textContent = p ? 'Runtime tích hợp: ' + p : 'Không tìm thấy dữ liệu Full Stack trong bộ cài';
 }
-$('choose').onclick = () => action(async () => { const p = await window.hvoj.selectBundle(); await refreshPath(); return p ? 'Đã chọn: ' + p : ''; });
 $('env').onclick = () => action(() => window.hvoj.prepareEnv());
 $('start').onclick = () => action(() => window.hvoj.start());
 $('stop').onclick = () => action(() => window.hvoj.stop());
