@@ -3,6 +3,7 @@ const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
 
 let win;
 let appWindow = null;
@@ -31,7 +32,7 @@ function composeArgs(extra) {
     path.join(deploymentDir(), 'compose', 'docker-compose.yml'), ...extra];
 }
 function validateBundle() {
-  return fs.existsSync(path.join(bundledDir(), 'images.tar')) && fs.existsSync(path.join(deploymentDir(), '.env.example')) &&
+  return fs.existsSync(path.join(bundledDir(), 'images.tar.gz')) && fs.existsSync(path.join(deploymentDir(), '.env.example')) &&
     ['compose/docker-compose.yml', 'nginx/default.conf', 'judge/judge.yml'].every(item => fs.existsSync(path.join(deploymentDir(), item)));
 }
 async function ensureDocker() {
@@ -55,7 +56,7 @@ async function ensureImages() {
   const inspect = await run('docker', ['image', 'inspect', 'hvoj/backend:local', 'hvoj/judge:local', 'mysql:8.0', 'redis:7-alpine', 'nginx:1.27-alpine']).catch(() => '');
   if (!inspect) {
     sendLog('Đang nạp toàn bộ Docker images đi kèm bộ cài. Lần đầu có thể mất nhiều phút…\n');
-    await run('docker', ['load', '-i', path.join(bundledDir(), 'images.tar')]);
+    await new Promise((resolve, reject) => {\n      const child = spawn('docker', ['load'], { windowsHide: true });\n      const input = fs.createReadStream(path.join(bundledDir(), 'images.tar.gz')).pipe(zlib.createGunzip());\n      let output = '';\n      child.stdout.on('data', d => { output += d.toString(); sendLog(d.toString()); });\n      child.stderr.on('data', d => { output += d.toString(); sendLog(d.toString()); });\n      child.on('error', reject);\n      child.on('close', code => code === 0 ? resolve(output) : reject(new Error(output || 'docker load failed')));\n      input.on('error', reject); input.pipe(child.stdin);\n    });
   } else {
     sendLog('Docker images HVOJ đã có sẵn; bỏ qua bước nạp lại.\n');
   }
