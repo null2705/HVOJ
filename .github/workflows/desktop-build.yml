@@ -58,7 +58,7 @@ jobs:
           compression-level: 0
 
   build-installers:
-    name: Build full \${{ matrix.label }} installer
+    name: Build full ${{ matrix.label }} installer
     needs: build-fullstack-payload
     strategy:
       fail-fast: false
@@ -76,7 +76,7 @@ jobs:
             label: Linux DEB
             target: --linux deb
             artifact: linux-deb
-    runs-on: \${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
         working-directory: desktop
@@ -101,11 +101,11 @@ jobs:
       - name: Install desktop dependencies
         run: npm install
       - name: Build full installer
-        run: npm run dist -- \${{ matrix.target }}
+        run: npm run dist -- ${{ matrix.target }}
       - name: Upload full installer
         uses: actions/upload-artifact@v4
         with:
-          name: HVOJ-Full-Desktop-\${{ matrix.artifact }}
+          name: HVOJ-Full-Desktop-${{ matrix.artifact }}
           path: desktop/release/*
           if-no-files-found: error
           retention-days: 30
@@ -139,4 +139,4 @@ jobs:
             dist/*.dmg
             dist/*.deb
         env:
-          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
