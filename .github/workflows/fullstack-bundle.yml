@@ -1,0 +1,109 @@
+name: HVOJ Full Stack Portable Bundle
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [desktop-independent]
+    paths:
+      - "deployment/**"
+      - ".github/workflows/fullstack-bundle.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    name: Build portable Docker bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout HVOJ
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Prepare bundle directory
+        run: |
+          mkdir -p dist/hvoj-fullstack/deployment
+          cp deployment/.env.example dist/hvoj-fullstack/deployment/.env.example
+          cp deployment/compose/docker-compose.yml dist/hvoj-fullstack/docker-compose.yml
+          mkdir -p dist/hvoj-fullstack/deployment/nginx
+          cp deployment/nginx/default.conf dist/hvoj-fullstack/deployment/nginx/default.conf
+          cat > dist/hvoj-fullstack/README.txt <<'EOF'
+HVOJ FULL STACK - PORTABLE DOCKER BUNDLE
+
+Requirements:
+- 64-bit Windows/macOS/Linux
+- Docker Engine + Docker Compose v2
+- Enough disk space for Docker images and database volumes
+
+FIRST START:
+1. Extract this archive.
+2. Copy deployment/.env.example to deployment/.env.
+3. Edit deployment/.env and replace ALL placeholder secrets/passwords.
+   Use long random values. Do not publish or share deployment/.env.
+4. Load the included images:
+   docker load -i images.tar
+5. Start the core stack:
+   docker compose --env-file deployment/.env -f docker-compose.yml up -d
+6. Open http://localhost:8080
+
+ENABLE ONLINE JUDGE:
+- Configure JUDGE_NAME and JUDGE_KEY in deployment/.env.
+- Start the optional judge service:
+  docker compose --profile judge --env-file deployment/.env -f docker-compose.yml up -d judge
+
+USEFUL COMMANDS:
+- Status: docker compose --env-file deployment/.env -f docker-compose.yml ps
+- Logs:   docker compose --env-file deployment/.env -f docker-compose.yml logs -f
+- Stop:   docker compose --env-file deployment/.env -f docker-compose.yml down
+- Backup: back up Docker volumes before upgrades or reinstallations.
+
+NOTES:
+- This bundle runs the web application and backend services in Docker; it is not
+  a native Windows .exe/macOS .dmg installer.
+- The Judge service is optional and requires a correctly configured judge key
+  and compatible host support for the DMOJ judge image.
+- Change default passwords and secret keys before first use.
+EOF
+
+      - name: Validate production Compose configuration
+        run: |
+          cp deployment/.env.example deployment/.env
+          docker compose --env-file deployment/.env -f deployment/compose/docker-compose.yml config --quiet
+
+      - name: Build HVOJ backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deployment/docker/backend.Dockerfile
+          push: false
+          tags: hvoj/backend:local
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          load: true
+
+      - name: Pull database, cache, web, and judge images
+        run: |
+          docker pull mysql:8.0
+          docker pull redis:7-alpine
+          docker pull nginx:1.27-alpine
+          docker pull dmoj/judge-tier3:latest
+
+      - name: Export all container images
+        run: |
+          docker save -o dist/hvoj-fullstack/images.tar \
+            hvoj/backend:local mysql:8.0 redis:7-alpine \
+            nginx:1.27-alpine dmoj/judge-tier3:latest
+
+      - name: Create portable archive
+        run: |
+          cd dist
+          zip -qr hvoj-fullstack-portable.zip hvoj-fullstack
+
+      - name: Upload portable bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: HVOJ-FullStack-Portable
+          path: dist/hvoj-fullstack-portable.zip
+          if-no-files-found: error
+          retention-days: 30
