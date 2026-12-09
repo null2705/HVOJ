@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HVOJ Desktop</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="top">
+      <div class="brand"><div class="mark">H</div><div><h1>HVOJ Desktop</h1><p>Local Full Stack Control Center</p></div></div>
+      <span class="version">v1.0 · LOCAL</span>
+    </header>
+    <section class="hero">
+      <div><p class="eyebrow">NULL 404 · ONLINE JUDGE</p><h2>Quản lý toàn bộ<br><span>HVOJ Full Stack</span></h2>
+      <p class="sub">Backend · Database · Web · Judge <b>judge01</b></p></div>
+      <div class="orb"><span>HVOJ</span><small>CONTROL</small></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><div><h3>Triển khai hệ thống</h3><p id="bundlePath">Chưa chọn thư mục bộ HVOJ</p></div><button id="choose" class="secondary">Chọn thư mục</button></div>
+      <div class="actions">
+        <button id="env" class="secondary">Chuẩn bị cấu hình</button>
+        <button id="start" class="primary">▶ Khởi động</button>
+        <button id="stop" class="danger">■ Dừng hệ thống</button>
+        <button id="status" class="secondary">↻ Trạng thái</button>
+        <button id="open" class="secondary">Mở HVOJ ↗</button>
+      </div>
+      <div class="hint">Yêu cầu Docker Desktop (Windows/macOS) hoặc Docker Engine + Compose (Linux). Lần đầu khởi động sẽ nạp images.tar dung lượng lớn.</div>
+    </section>
+    <section class="panel logs"><div class="panel-head"><div><h3>Nhật ký hoạt động</h3><p>Thông tin từ Docker và Compose</p></div><button id="clear" class="secondary small">Xóa log</button></div><pre id="log">HVOJ Desktop đã sẵn sàng. Hãy chọn thư mục đã giải nén HVOJ-FullStack-Portable.zip.</pre></section>
+    <footer>HVOJ Desktop · Created with care by Null 404</footer>
+  </main>
+  <script src="renderer.js"></script>
+</body>
+</html>
