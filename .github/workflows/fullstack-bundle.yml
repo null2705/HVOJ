@@ -30,6 +30,8 @@ jobs:
           cp deployment/compose/docker-compose.yml dist/hvoj-fullstack/deployment/compose/docker-compose.yml
           mkdir -p dist/hvoj-fullstack/deployment/nginx
           cp deployment/nginx/default.conf dist/hvoj-fullstack/deployment/nginx/default.conf
+          mkdir -p dist/hvoj-fullstack/deployment/judge
+          cp deployment/judge/judge.yml dist/hvoj-fullstack/deployment/judge/judge.yml
           cp deployment/PORTABLE-BUNDLE-README.txt dist/hvoj-fullstack/README.txt
 
       - name: Validate production Compose configuration
