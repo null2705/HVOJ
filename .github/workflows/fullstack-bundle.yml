@@ -51,18 +51,27 @@ jobs:
           cache-to: type=gha,mode=max
           load: true
 
-      - name: Pull database, cache, web, and judge images
+      - name: Build HVOJ judge image
+        run: |
+          git clone --depth=1 https://github.com/DMOJ/judge-server.git /tmp/judge-server
+          sed 's|^FROM dmoj/runtimes-tier3|FROM ghcr.io/vnoj/runtimes-tier3:latest|' \
+            /tmp/judge-server/.docker/tier3/Dockerfile > /tmp/hvoj-judge.Dockerfile
+          docker build --build-arg TAG=master \
+            -f /tmp/hvoj-judge.Dockerfile \
+            -t hvoj/judge:local \
+            /tmp/judge-server/.docker/tier3
+
+      - name: Pull database, cache, and web images
         run: |
           docker pull mysql:8.0
           docker pull redis:7-alpine
           docker pull nginx:1.27-alpine
-          docker pull vnoj/judge-tier3:latest
 
       - name: Export all container images
         run: |
           docker save -o dist/hvoj-fullstack/images.tar \
-            hvoj/backend:local mysql:8.0 redis:7-alpine \
-            nginx:1.27-alpine vnoj/judge-tier3:latest
+            hvoj/backend:local hvoj/judge:local \
+            mysql:8.0 redis:7-alpine nginx:1.27-alpine
 
       - name: Create portable archive
         run: |
