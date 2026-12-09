@@ -1,6 +1,6 @@
 {
   "name": "hvoj-desktop",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "HVOJ local Full Stack manager",
   "main": "main.cjs",
   "private": true,
