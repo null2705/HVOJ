@@ -49,16 +49,28 @@ function prepareEnvironment() {
       .replace('replace-this-root-password', randomSecret())
       .replace('replace-with-a-long-random-judge-key', randomSecret(48));
     fs.writeFileSync(envPath(), env, { encoding: 'utf8', mode: 0o600 });
-    sendLog('Đã tự tạo khóa bảo mật và mật khẩu riêng cho máy này.\n');
+    sendLog('Đã tự tạo khóa bảo mật và mật khẩu riêng cho máy này.
+');
   }
 }
 async function ensureImages() {
   const inspect = await run('docker', ['image', 'inspect', 'hvoj/backend:local', 'hvoj/judge:local', 'mysql:8.0', 'redis:7-alpine', 'nginx:1.27-alpine']).catch(() => '');
   if (!inspect) {
-    sendLog('Đang nạp toàn bộ Docker images đi kèm bộ cài. Lần đầu có thể mất nhiều phút…\n');
-    await new Promise((resolve, reject) => {\n      const child = spawn('docker', ['load'], { windowsHide: true });\n      const input = fs.createReadStream(path.join(bundledDir(), 'images.tar.gz')).pipe(zlib.createGunzip());\n      let output = '';\n      child.stdout.on('data', d => { output += d.toString(); sendLog(d.toString()); });\n      child.stderr.on('data', d => { output += d.toString(); sendLog(d.toString()); });\n      child.on('error', reject);\n      child.on('close', code => code === 0 ? resolve(output) : reject(new Error(output || 'docker load failed')));\n      input.on('error', reject); input.pipe(child.stdin);\n    });
+    sendLog('Đang nạp toàn bộ Docker images đi kèm bộ cài. Lần đầu có thể mất nhiều phút…
+');
+    await new Promise((resolve, reject) => {
+      const child = spawn('docker', ['load'], { windowsHide: true });
+      const input = fs.createReadStream(path.join(bundledDir(), 'images.tar.gz')).pipe(zlib.createGunzip());
+      let output = '';
+      child.stdout.on('data', d => { output += d.toString(); sendLog(d.toString()); });
+      child.stderr.on('data', d => { output += d.toString(); sendLog(d.toString()); });
+      child.on('error', reject);
+      child.on('close', code => code === 0 ? resolve(output) : reject(new Error(output || 'docker load failed')));
+      input.on('error', reject); input.pipe(child.stdin);
+    });
   } else {
-    sendLog('Docker images HVOJ đã có sẵn; bỏ qua bước nạp lại.\n');
+    sendLog('Docker images HVOJ đã có sẵn; bỏ qua bước nạp lại.
+');
   }
 }
 function createWindow() {
@@ -85,7 +97,8 @@ app.whenReady().then(() => {
     await ensureDocker();
     prepareEnvironment();
     await ensureImages();
-    sendLog('Đang khởi động database, Redis, backend, Celery, Bridge, judge01 và web…\n');
+    sendLog('Đang khởi động database, Redis, backend, Celery, Bridge, judge01 và web…
+');
     await run('docker', composeArgs(['up', '-d']));
     return 'Đã gửi lệnh khởi động toàn bộ HVOJ. Kiểm tra Trạng thái để xác nhận các dịch vụ healthy.';
   });
