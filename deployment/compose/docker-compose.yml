@@ -106,6 +106,7 @@ services:
       DMOJ_JUDGE_KEY: ${JUDGE_KEY:?Set JUDGE_KEY in deployment/.env}
     volumes:
       - problem_data:/problems
+      - ../judge/judge.yml:/problems/judge.yml:ro
     cap_add:
       - SYS_PTRACE
     depends_on:
