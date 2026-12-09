@@ -36,6 +36,9 @@ jobs:
           cp deployment/.env.example deployment/.env
           docker compose --env-file deployment/.env -f deployment/compose/docker-compose.yml config --quiet
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Build HVOJ backend image
         uses: docker/build-push-action@v6
         with:
