@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -31,7 +31,7 @@ function composeArgs(extra) {
     path.join(deploymentDir(), 'compose', 'docker-compose.yml'), ...extra];
 }
 function validateBundle() {
-  return ['images.tar', '.env.example'].every(item => fs.existsSync(path.join(bundledDir(), item))) &&
+  return fs.existsSync(path.join(bundledDir(), 'images.tar')) && fs.existsSync(path.join(deploymentDir(), '.env.example')) &&
     ['compose/docker-compose.yml', 'nginx/default.conf', 'judge/judge.yml'].every(item => fs.existsSync(path.join(deploymentDir(), item)));
 }
 async function ensureDocker() {
@@ -42,7 +42,7 @@ function randomSecret(bytes = 32) { return crypto.randomBytes(bytes).toString('h
 function prepareEnvironment() {
   fs.mkdirSync(dataDir(), { recursive: true });
   if (!fs.existsSync(envPath())) {
-    let env = fs.readFileSync(path.join(bundledDir(), '.env.example'), 'utf8');
+    let env = fs.readFileSync(path.join(deploymentDir(), '.env.example'), 'utf8');
     env = env.replace('replace-with-a-long-random-secret', randomSecret(48))
       .replace('replace-this-database-password', randomSecret())
       .replace('replace-this-root-password', randomSecret())
@@ -70,7 +70,7 @@ function createWindow() {
 }
 app.whenReady().then(() => {
   if (!validateBundle()) {
-    app.dialog?.showErrorBox?.('Thiếu dữ liệu HVOJ', 'Bộ cài này chưa chứa đầy đủ HVOJ Full Stack. Vui lòng tải lại bộ cài hoàn chỉnh.');
+    dialog.showErrorBox('Thiếu dữ liệu HVOJ', 'Bộ cài này chưa chứa đầy đủ HVOJ Full Stack. Vui lòng tải lại bộ cài hoàn chỉnh.');
   }
   ipcMain.handle('hvoj:docker-check', ensureDocker);
   ipcMain.handle('hvoj:bundle-path', () => bundledDir());
