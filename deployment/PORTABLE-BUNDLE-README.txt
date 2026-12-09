@@ -14,12 +14,12 @@ FIRST START:
    docker load -i images.tar
 5. Start the core stack:
    docker compose --env-file deployment/.env -f deployment/compose/docker-compose.yml up -d
-6. Open http://localhost:8080
+6. The judge service starts automatically with the stack using the default name judge01.
+7. Open http://localhost:8080
 
-ENABLE ONLINE JUDGE:
-- Configure JUDGE_NAME and JUDGE_KEY in deployment/.env.
-- Start the optional judge service:
-  docker compose --profile judge --env-file deployment/.env -f deployment/compose/docker-compose.yml up -d judge
+JUDGE CONFIGURATION:
+- Configure JUDGE_NAME=judge01 and set a valid JUDGE_KEY in deployment/.env before starting.
+- The judge connects to the HVOJ backend through the bridged service. Additional judge workers need unique names and valid keys.
 
 USEFUL COMMANDS:
 - Status: docker compose --env-file deployment/.env -f deployment/compose/docker-compose.yml ps
