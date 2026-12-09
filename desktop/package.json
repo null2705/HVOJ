@@ -1,0 +1,19 @@
+{
+  "name": "hvoj-desktop",
+  "version": "1.0.0",
+  "description": "HVOJ local Full Stack manager",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": { "start": "electron .", "dist": "electron-builder" },
+  "devDependencies": { "electron": "^35.0.0", "electron-builder": "^26.0.12" },
+  "build": {
+    "appId": "vn.null404.hvoj",
+    "productName": "HVOJ Desktop",
+    "directories": { "output": "release" },
+    "files": ["main.cjs", "preload.cjs", "renderer.js", "index.html", "styles.css"],
+    "win": { "target": ["nsis"], "artifactName": "HVOJ-Setup-${version}.${ext}" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
+    "mac": { "target": ["dmg"], "category": "public.app-category.developer-tools" },
+    "linux": { "target": ["deb"], "category": "Development" }
+  }
+}
