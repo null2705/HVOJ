@@ -1,8 +1,8 @@
 import os
 
 from django.conf import settings
-from django.contrib.flatpages.views import flatpage as hvoj_flatpage_view
 from django.contrib import admin
+from django.contrib.flatpages.views import flatpage as hvoj_flatpage_view
 from django.contrib.auth import views as auth_views
 from django.contrib.sitemaps.views import sitemap
 from django.http import Http404, HttpResponsePermanentRedirect
