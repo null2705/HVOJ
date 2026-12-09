@@ -32,9 +32,6 @@ services:
 
   backend:
     image: hvoj/backend:local
-    build:
-      context: ../..
-      dockerfile: deployment/docker/backend.Dockerfile
     env_file:
       - ../.env
     environment:
@@ -55,9 +52,6 @@ services:
 
   celery:
     image: hvoj/backend:local
-    build:
-      context: ../..
-      dockerfile: deployment/docker/backend.Dockerfile
     env_file:
       - ../.env
     environment:
@@ -81,9 +75,6 @@ services:
 
   bridged:
     image: hvoj/backend:local
-    build:
-      context: ../..
-      dockerfile: deployment/docker/backend.Dockerfile
     env_file:
       - ../.env
     environment:
