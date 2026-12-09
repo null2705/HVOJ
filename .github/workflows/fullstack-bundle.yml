@@ -25,7 +25,8 @@ jobs:
         run: |
           mkdir -p dist/hvoj-fullstack/deployment
           cp deployment/.env.example dist/hvoj-fullstack/deployment/.env.example
-          cp deployment/compose/docker-compose.yml dist/hvoj-fullstack/docker-compose.yml
+          mkdir -p dist/hvoj-fullstack/deployment/compose
+          cp deployment/compose/docker-compose.yml dist/hvoj-fullstack/deployment/compose/docker-compose.yml
           mkdir -p dist/hvoj-fullstack/deployment/nginx
           cp deployment/nginx/default.conf dist/hvoj-fullstack/deployment/nginx/default.conf
           cat > dist/hvoj-fullstack/README.txt <<'EOF'
@@ -44,18 +45,18 @@ FIRST START:
 4. Load the included images:
    docker load -i images.tar
 5. Start the core stack:
-   docker compose --env-file deployment/.env -f docker-compose.yml up -d
+   docker compose --env-file deployment/.env -f deployment/compose/docker-compose.yml up -d
 6. Open http://localhost:8080
 
 ENABLE ONLINE JUDGE:
 - Configure JUDGE_NAME and JUDGE_KEY in deployment/.env.
 - Start the optional judge service:
-  docker compose --profile judge --env-file deployment/.env -f docker-compose.yml up -d judge
+  docker compose --profile judge --env-file deployment/.env -f deployment/compose/docker-compose.yml up -d judge
 
 USEFUL COMMANDS:
-- Status: docker compose --env-file deployment/.env -f docker-compose.yml ps
-- Logs:   docker compose --env-file deployment/.env -f docker-compose.yml logs -f
-- Stop:   docker compose --env-file deployment/.env -f docker-compose.yml down
+- Status: docker compose --env-file deployment/.env -f deployment/compose/docker-compose.yml ps
+- Logs:   docker compose --env-file deployment/.env -f deployment/compose/docker-compose.yml logs -f
+- Stop:   docker compose --env-file deployment/.env -f deployment/compose/docker-compose.yml down
 - Backup: back up Docker volumes before upgrades or reinstallations.
 
 NOTES:
