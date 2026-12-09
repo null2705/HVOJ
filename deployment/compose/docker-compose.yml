@@ -99,7 +99,7 @@ services:
     restart: unless-stopped
 
   judge:
-    image: dmoj/judge-tier3:latest
+    image: vnoj/judge-tier3:latest
     profiles: ["judge"]
     entrypoint: ["/bin/sh", "-lc"]
     command: >-
