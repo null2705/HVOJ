@@ -18,8 +18,9 @@ jobs:
     steps:
       - name: Checkout HVOJ
         uses: actions/checkout@v4
-        with:
-          submodules: recursive
+
+      - name: Initialize required HVOJ asset submodules
+        run: git submodule update --init --depth=1 resources/libs resources/vnoj
 
       - name: Prepare bundle directory
         run: |
