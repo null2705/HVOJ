@@ -53,10 +53,15 @@ jobs:
           cache-to: type=gha,mode=max
           load: true
 
+      - name: Build VNOI runtime images locally
+        run: |
+          git clone --depth=1 https://github.com/VNOI-Admin/runtimes-docker.git /tmp/runtimes-docker
+          make -C /tmp/runtimes-docker image-tier3
+
       - name: Build HVOJ judge image
         run: |
           git clone --depth=1 https://github.com/DMOJ/judge-server.git /tmp/judge-server
-          sed 's|^FROM dmoj/runtimes-tier3|FROM ghcr.io/vnoj/runtimes-tier3:latest|' \
+          sed 's|^FROM dmoj/runtimes-tier3|FROM vnoj/runtimes-tier3:latest|' \
             /tmp/judge-server/.docker/tier3/Dockerfile > /tmp/hvoj-judge.Dockerfile
           docker build --build-arg TAG=master \
             -f /tmp/hvoj-judge.Dockerfile \
