@@ -31,6 +31,7 @@ services:
     restart: unless-stopped
 
   backend:
+    image: hvoj/backend:local
     build:
       context: ../..
       dockerfile: deployment/docker/backend.Dockerfile
@@ -53,6 +54,7 @@ services:
     restart: unless-stopped
 
   celery:
+    image: hvoj/backend:local
     build:
       context: ../..
       dockerfile: deployment/docker/backend.Dockerfile
@@ -78,6 +80,7 @@ services:
     restart: unless-stopped
 
   bridged:
+    image: hvoj/backend:local
     build:
       context: ../..
       dockerfile: deployment/docker/backend.Dockerfile
