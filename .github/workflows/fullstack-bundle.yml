@@ -1,0 +1,94 @@
+name: HVOJ Full Stack Portable Bundle
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [desktop-independent]
+    paths:
+      - "deployment/**"
+      - ".github/workflows/fullstack-bundle.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    name: Build portable Docker bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout HVOJ
+        uses: actions/checkout@v4
+
+      - name: Initialize required HVOJ asset submodules
+        run: git submodule update --init --depth=1 resources/libs resources/vnoj
+
+      - name: Prepare bundle directory
+        run: |
+          mkdir -p dist/hvoj-fullstack/deployment
+          cp deployment/.env.example dist/hvoj-fullstack/deployment/.env.example
+          mkdir -p dist/hvoj-fullstack/deployment/compose
+          cp deployment/compose/docker-compose.yml dist/hvoj-fullstack/deployment/compose/docker-compose.yml
+          mkdir -p dist/hvoj-fullstack/deployment/nginx
+          cp deployment/nginx/default.conf dist/hvoj-fullstack/deployment/nginx/default.conf
+          mkdir -p dist/hvoj-fullstack/deployment/judge
+          cp deployment/judge/judge.yml dist/hvoj-fullstack/deployment/judge/judge.yml
+          cp deployment/PORTABLE-BUNDLE-README.txt dist/hvoj-fullstack/README.txt
+
+      - name: Validate production Compose configuration
+        run: |
+          cp deployment/.env.example deployment/.env
+          docker compose --env-file deployment/.env -f deployment/compose/docker-compose.yml config --quiet
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build HVOJ backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deployment/docker/backend.Dockerfile
+          push: false
+          tags: hvoj/backend:local
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          load: true
+
+      - name: Build VNOI runtime images locally
+        run: |
+          git clone --depth=1 https://github.com/VNOI-Admin/runtimes-docker.git /tmp/runtimes-docker
+          make -C /tmp/runtimes-docker image-tier3
+
+      - name: Build HVOJ judge image
+        run: |
+          git clone --depth=1 https://github.com/DMOJ/judge-server.git /tmp/judge-server
+          sed 's|^FROM dmoj/runtimes-tier3|FROM vnoj/runtimes-tier3:latest|' \
+            /tmp/judge-server/.docker/tier3/Dockerfile > /tmp/hvoj-judge.Dockerfile
+          docker build --build-arg TAG=master \
+            -f /tmp/hvoj-judge.Dockerfile \
+            -t hvoj/judge:local \
+            /tmp/judge-server/.docker/tier3
+
+      - name: Pull database, cache, and web images
+        run: |
+          docker pull mysql:8.0
+          docker pull redis:7-alpine
+          docker pull nginx:1.27-alpine
+
+      - name: Export all container images
+        run: |
+          docker save -o dist/hvoj-fullstack/images.tar \
+            hvoj/backend:local hvoj/judge:local \
+            mysql:8.0 redis:7-alpine nginx:1.27-alpine
+
+      - name: Create portable archive
+        run: |
+          cd dist
+          zip -qr hvoj-fullstack-portable.zip hvoj-fullstack
+
+      - name: Upload portable bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: HVOJ-FullStack-Portable
+          path: dist/hvoj-fullstack-portable.zip
+          if-no-files-found: error
+          retention-days: 30

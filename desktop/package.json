@@ -1,0 +1,69 @@
+{
+  "name": "hvoj-desktop",
+  "version": "1.0.3",
+  "description": "HVOJ local Full Stack manager",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "vn.null404.hvoj",
+    "productName": "HVOJ Desktop",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "renderer.js",
+      "index.html",
+      "styles.css"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "HVOJ-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.developer-tools"
+    },
+    "linux": {
+      "target": [
+        "deb"
+      ],
+      "category": "Development",
+      "maintainer": "Null 404 <maintainer@null404.dev>",
+      "vendor": "Null 404",
+      "synopsis": "HVOJ Desktop Full Stack manager",
+      "description": "Desktop control center for HVOJ Full Stack"
+    },
+    "extraResources": [
+      {
+        "from": "embedded-bundle",
+        "to": "hvoj-fullstack",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ]
+  },
+  "author": {
+    "name": "Null 404",
+    "email": "maintainer@null404.dev"
+  },
+  "homepage": "https://github.com/null2705/HVOJ"
+}
