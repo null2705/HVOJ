@@ -1,4 +1,4 @@
-'''Environment-driven settings for the HVOJ local stack.'''
+"""Environment-driven settings for the HVOJ local stack."""
 import os
 
 
