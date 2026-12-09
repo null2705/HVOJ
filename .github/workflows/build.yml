@@ -14,7 +14,8 @@ jobs:
     - name: Lint with flake8
       run: |
         flake8 --version
-        flake8
+        # These are host-specific interactive maintenance scripts, not app source.
+        flake8 --exclude=hvoj_guard.py,css_guard.py
   unit:
     runs-on: ubuntu-latest
     services:
