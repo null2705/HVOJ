@@ -1,6 +1,6 @@
 {
   "name": "hvoj-desktop",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "HVOJ local Full Stack manager",
   "main": "main.cjs",
   "private": true,
@@ -50,7 +50,16 @@
       "vendor": "Null 404",
       "synopsis": "HVOJ Desktop Full Stack manager",
       "description": "Desktop control center for HVOJ Full Stack"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "embedded-bundle",
+        "to": "hvoj-fullstack",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ]
   },
   "author": {
     "name": "Null 404",
