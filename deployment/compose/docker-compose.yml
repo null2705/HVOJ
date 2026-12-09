@@ -99,11 +99,8 @@ services:
     restart: unless-stopped
 
   judge:
-    image: vnoj/judge-tier3:latest
-    entrypoint: ["/bin/sh", "-lc"]
-    command: >-
-      printf 'problem_storage_globs:\n  - /problems/**/\n' > /problems/judge.yml
-      && exec dmoj run -c /problems/judge.yml bridged
+    image: hvoj/judge:local
+    command: ["run", "-c", "/problems/judge.yml", "bridged"]
     environment:
       DMOJ_JUDGE_NAME: ${JUDGE_NAME:-judge01}
       DMOJ_JUDGE_KEY: ${JUDGE_KEY:?Set JUDGE_KEY in deployment/.env}
