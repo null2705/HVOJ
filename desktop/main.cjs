@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 let win;
+let appWindow = null;
 let bundleDir = null;
 const savedPath = () => path.join(app.getPath('userData'), 'bundle-path.json');
 
@@ -95,7 +96,32 @@ app.whenReady().then(() => {
     if (!bundleDir) throw new Error('Chưa chọn thư mục HVOJ.');
     return run('docker', composeArgs(['ps']), bundleDir);
   });
-  ipcMain.handle('hvoj:open-web', () => shell.openExternal('http://localhost:8080'));
+  ipcMain.handle('hvoj:open-web', async () => {
+    if (appWindow && !appWindow.isDestroyed()) {
+      appWindow.focus();
+      return 'Đã chuyển tới cửa sổ HVOJ.';
+    }
+    appWindow = new BrowserWindow({
+      width: 1440, height: 900, minWidth: 960, minHeight: 640,
+      title: 'HVOJ · Online Judge',
+      backgroundColor: '#ffffff',
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true
+      }
+    });
+    appWindow.webContents.setWindowOpenHandler(({ url }) => {
+      if (url.startsWith('http://localhost:8080/') || url === 'http://localhost:8080') {
+        return { action: 'allow' };
+      }
+      shell.openExternal(url);
+      return { action: 'deny' };
+    });
+    appWindow.on('closed', () => { appWindow = null; });
+    await appWindow.loadURL('http://localhost:8080');
+    return 'Đã mở HVOJ bên trong ứng dụng Desktop.';
+  });
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
