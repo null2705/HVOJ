@@ -100,7 +100,6 @@ services:
 
   judge:
     image: vnoj/judge-tier3:latest
-    profiles: ["judge"]
     entrypoint: ["/bin/sh", "-lc"]
     command: >-
       printf 'problem_storage_globs:\n  - /problems/**/\n' > /problems/judge.yml
