@@ -56,13 +56,13 @@ jobs:
           docker pull mysql:8.0
           docker pull redis:7-alpine
           docker pull nginx:1.27-alpine
-          docker pull dmoj/judge-tier3:latest
+          docker pull vnoj/judge-tier3:latest
 
       - name: Export all container images
         run: |
           docker save -o dist/hvoj-fullstack/images.tar \
             hvoj/backend:local mysql:8.0 redis:7-alpine \
-            nginx:1.27-alpine dmoj/judge-tier3:latest
+            nginx:1.27-alpine vnoj/judge-tier3:latest
 
       - name: Create portable archive
         run: |
