@@ -7,9 +7,7 @@ const zlib = require('node:zlib');
 
 let win;
 let appWindow = null;
-const bundledDir = () => app.isPackaged
-  ? path.join(process.resourcesPath, 'hvoj-fullstack')
-  : path.resolve(__dirname, 'embedded-bundle');
+const bundledDir = () => app.isPackaged ? path.join(process.resourcesPath, 'hvoj-fullstack') : path.resolve(__dirname, 'embedded-bundle');
 const dataDir = () => path.join(app.getPath('userData'), 'hvoj-data');
 const deploymentDir = () => path.join(bundledDir(), 'deployment');
 const envPath = () => path.join(dataDir(), '.env');
@@ -28,11 +26,11 @@ function run(command, args, cwd = app.getPath('home')) {
   });
 }
 function composeArgs(extra) {
-  return ['compose', '--env-file', envPath(), '-f',
-    path.join(deploymentDir(), 'compose', 'docker-compose.yml'), ...extra];
+  return ['compose', '--env-file', envPath(), '-f', path.join(deploymentDir(), 'compose', 'docker-compose.yml'), ...extra];
 }
 function validateBundle() {
-  return fs.existsSync(path.join(bundledDir(), 'images.tar.gz')) && fs.existsSync(path.join(deploymentDir(), '.env.example')) &&
+  return fs.existsSync(path.join(bundledDir(), 'images.tar.gz')) &&
+    fs.existsSync(path.join(deploymentDir(), '.env.example')) &&
     ['compose/docker-compose.yml', 'nginx/default.conf', 'judge/judge.yml'].every(item => fs.existsSync(path.join(deploymentDir(), item)));
 }
 async function ensureDocker() {
@@ -49,28 +47,29 @@ function prepareEnvironment() {
       .replace('replace-this-root-password', randomSecret())
       .replace('replace-with-a-long-random-judge-key', randomSecret(48));
     fs.writeFileSync(envPath(), env, { encoding: 'utf8', mode: 0o600 });
-    sendLog('Đã tự tạo khóa bảo mật và mật khẩu riêng cho máy này.
-');
+    sendLog('Đã tự tạo khóa bảo mật và mật khẩu riêng cho máy này.\n');
   }
 }
+async function loadBundledImages() {
+  await new Promise((resolve, reject) => {
+    const child = spawn('docker', ['load'], { windowsHide: true });
+    const input = fs.createReadStream(path.join(bundledDir(), 'images.tar.gz')).pipe(zlib.createGunzip());
+    let output = '';
+    child.stdout.on('data', d => { output += d.toString(); sendLog(d.toString()); });
+    child.stderr.on('data', d => { output += d.toString(); sendLog(d.toString()); });
+    child.on('error', reject);
+    child.on('close', code => code === 0 ? resolve(output) : reject(new Error(output || 'docker load failed')));
+    input.on('error', reject);
+    input.pipe(child.stdin);
+  });
+}
 async function ensureImages() {
-  const inspect = await run('docker', ['image', 'inspect', 'hvoj/backend:local', 'hvoj/judge:local', 'mysql:8.0', 'redis:7-alpine', 'nginx:1.27-alpine']).catch(() => '');
-  if (!inspect) {
-    sendLog('Đang nạp toàn bộ Docker images đi kèm bộ cài. Lần đầu có thể mất nhiều phút…
-');
-    await new Promise((resolve, reject) => {
-      const child = spawn('docker', ['load'], { windowsHide: true });
-      const input = fs.createReadStream(path.join(bundledDir(), 'images.tar.gz')).pipe(zlib.createGunzip());
-      let output = '';
-      child.stdout.on('data', d => { output += d.toString(); sendLog(d.toString()); });
-      child.stderr.on('data', d => { output += d.toString(); sendLog(d.toString()); });
-      child.on('error', reject);
-      child.on('close', code => code === 0 ? resolve(output) : reject(new Error(output || 'docker load failed')));
-      input.on('error', reject); input.pipe(child.stdin);
-    });
-  } else {
-    sendLog('Docker images HVOJ đã có sẵn; bỏ qua bước nạp lại.
-');
+  try {
+    await run('docker', ['image', 'inspect', 'hvoj/backend:local', 'hvoj/judge:local', 'mysql:8.0', 'redis:7-alpine', 'nginx:1.27-alpine']);
+    sendLog('Docker images HVOJ đã có sẵn; bỏ qua bước nạp lại.\n');
+  } catch {
+    sendLog('Đang nạp toàn bộ Docker images đi kèm bộ cài. Lần đầu có thể mất nhiều phút…\n');
+    await loadBundledImages();
   }
 }
 function createWindow() {
@@ -82,9 +81,7 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'index.html'));
 }
 app.whenReady().then(() => {
-  if (!validateBundle()) {
-    dialog.showErrorBox('Thiếu dữ liệu HVOJ', 'Bộ cài này chưa chứa đầy đủ HVOJ Full Stack. Vui lòng tải lại bộ cài hoàn chỉnh.');
-  }
+  if (!validateBundle()) dialog.showErrorBox('Thiếu dữ liệu HVOJ', 'Bộ cài này chưa chứa đầy đủ HVOJ Full Stack. Vui lòng tải lại bộ cài hoàn chỉnh.');
   ipcMain.handle('hvoj:docker-check', ensureDocker);
   ipcMain.handle('hvoj:bundle-path', () => bundledDir());
   ipcMain.handle('hvoj:prepare-env', async () => {
@@ -97,8 +94,7 @@ app.whenReady().then(() => {
     await ensureDocker();
     prepareEnvironment();
     await ensureImages();
-    sendLog('Đang khởi động database, Redis, backend, Celery, Bridge, judge01 và web…
-');
+    sendLog('Đang khởi động database, Redis, backend, Celery, Bridge, judge01 và web…\n');
     await run('docker', composeArgs(['up', '-d']));
     return 'Đã gửi lệnh khởi động toàn bộ HVOJ. Kiểm tra Trạng thái để xác nhận các dịch vụ healthy.';
   });
