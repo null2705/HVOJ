@@ -1,6 +1,7 @@
 name: HVOJ Full Stack Container
 
 on:
+  workflow_dispatch:
   push:
     branches: [desktop-independent]
     paths:
