@@ -1,4 +1,4 @@
-name: HVOJ Desktop Installers
+name: HVOJ Full Desktop Installers
 
 on:
   workflow_dispatch:
@@ -6,14 +6,60 @@ on:
     branches: [desktop-independent]
     paths:
       - "desktop/**"
+      - "deployment/**"
       - ".github/workflows/desktop-build.yml"
 
 permissions:
   contents: write
 
 jobs:
-  build:
-    name: Build ${{ matrix.label }} installer
+  build-fullstack-payload:
+    name: Build embedded HVOJ backend and judge images
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout HVOJ
+        uses: actions/checkout@v4
+      - name: Initialize required asset submodules
+        run: git submodule update --init --depth=1 resources/libs resources/vnoj
+      - name: Build backend image
+        run: docker build --platform linux/amd64 -f deployment/docker/backend.Dockerfile -t hvoj/backend:local .
+      - name: Build VNOI tier-3 runtime
+        run: |
+          git clone --depth=1 https://github.com/VNOI-Admin/runtimes-docker.git /tmp/runtimes-docker
+          make -C /tmp/runtimes-docker image-tier3
+      - name: Build DMOJ judge image
+        run: |
+          git clone --depth=1 https://github.com/DMOJ/judge-server.git /tmp/judge-server
+          sed 's|^FROM dmoj/runtimes-tier3|FROM vnoj/runtimes-tier3:latest|' \
+            /tmp/judge-server/.docker/tier3/Dockerfile > /tmp/hvoj-judge.Dockerfile
+          docker build --platform linux/amd64 --build-arg TAG=master \
+            -f /tmp/hvoj-judge.Dockerfile -t hvoj/judge:local /tmp/judge-server/.docker/tier3
+      - name: Pull database, cache and web images
+        run: |
+          docker pull --platform linux/amd64 mysql:8.0
+          docker pull --platform linux/amd64 redis:7-alpine
+          docker pull --platform linux/amd64 nginx:1.27-alpine
+      - name: Assemble embedded runtime payload
+        run: |
+          mkdir -p desktop/embedded-bundle/deployment/{compose,nginx,judge}
+          cp deployment/.env.example desktop/embedded-bundle/deployment/.env.example
+          cp deployment/compose/docker-compose.yml desktop/embedded-bundle/deployment/compose/
+          cp deployment/nginx/default.conf desktop/embedded-bundle/deployment/nginx/
+          cp deployment/judge/judge.yml desktop/embedded-bundle/deployment/judge/
+          docker save hvoj/backend:local hvoj/judge:local mysql:8.0 redis:7-alpine nginx:1.27-alpine | gzip -1 > desktop/embedded-bundle/images.tar.gz
+          ls -lh desktop/embedded-bundle/images.tar.gz
+      - name: Upload embedded runtime payload
+        uses: actions/upload-artifact@v4
+        with:
+          name: HVOJ-FullStack-Payload
+          path: desktop/embedded-bundle
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
+
+  build-installers:
+    name: Build full \${{ matrix.label }} installer
+    needs: build-fullstack-payload
     strategy:
       fail-fast: false
       matrix:
@@ -30,55 +76,67 @@ jobs:
             label: Linux DEB
             target: --linux deb
             artifact: linux-deb
-    runs-on: ${{ matrix.os }}
+    runs-on: \${{ matrix.os }}
     defaults:
       run:
         working-directory: desktop
     steps:
-      - name: Checkout desktop app only
+      - name: Checkout HVOJ Desktop
         uses: actions/checkout@v4
+      - name: Download embedded Full Stack payload
+        uses: actions/download-artifact@v4
         with:
-          sparse-checkout: desktop
-          sparse-checkout-cone-mode: true
+          name: HVOJ-FullStack-Payload
+          path: desktop/embedded-bundle
+      - name: Verify embedded runtime files
+        run: |
+          test -s embedded-bundle/images.tar.gz
+          test -s embedded-bundle/deployment/compose/docker-compose.yml
+          test -s embedded-bundle/deployment/judge/judge.yml
+          ls -lh embedded-bundle/images.tar.gz
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Install desktop dependencies
         run: npm install
-      - name: Build installer
-        run: npm run dist -- ${{ matrix.target }}
-      - name: Upload installer
+      - name: Build full installer
+        run: npm run dist -- \${{ matrix.target }}
+      - name: Upload full installer
         uses: actions/upload-artifact@v4
         with:
-          name: HVOJ-Desktop-${{ matrix.artifact }}
+          name: HVOJ-Full-Desktop-\${{ matrix.artifact }}
           path: desktop/release/*
           if-no-files-found: error
           retention-days: 30
 
-
   publish-release:
-    name: Publish three standalone installers
-    needs: build
+    name: Publish standalone full installers
+    needs: build-installers
     runs-on: ubuntu-latest
     steps:
-      - name: Download installer files
+      - name: Download all platform installers
         uses: actions/download-artifact@v4
         with:
-          pattern: HVOJ-Desktop-*
+          pattern: HVOJ-Full-Desktop-*
           path: dist
           merge-multiple: true
-      - name: List release files
-        run: ls -lh dist
-      - name: Publish standalone installers
+      - name: Verify installer outputs
+        run: |
+          ls -lh dist
+          test -n "$(find dist -maxdepth 1 -type f -name '*.exe' -print -quit)"
+          test -n "$(find dist -maxdepth 1 -type f -name '*.dmg' -print -quit)"
+          test -n "$(find dist -maxdepth 1 -type f -name '*.deb' -print -quit)"
+          find dist -maxdepth 1 -type f -printf '%f %s bytes\n'
+      - name: Publish full installers as individual release assets
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.1
-          name: HVOJ Desktop 1.0.1
+          tag_name: v1.0.3
+          name: HVOJ Desktop Full Stack 1.0.3
           generate_release_notes: true
           files: |
             dist/*.exe
             dist/*.dmg
             dist/*.deb
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
