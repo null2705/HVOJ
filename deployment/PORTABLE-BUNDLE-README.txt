@@ -15,7 +15,8 @@ FIRST START:
 5. Start the core stack:
    docker compose --env-file deployment/.env -f deployment/compose/docker-compose.yml up -d
 6. The judge service starts automatically with the stack using the default name judge01.
-7. Open http://localhost:8080
+7. Database is MySQL 8.0; Redis stores cache and queue data.
+8. Open http://localhost:8080
 
 JUDGE CONFIGURATION:
 - Configure JUDGE_NAME=judge01 and set a valid JUDGE_KEY in deployment/.env before starting.
