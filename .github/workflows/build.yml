@@ -15,7 +15,7 @@ jobs:
       run: |
         flake8 --version
         # These are host-specific interactive maintenance scripts, not app source.
-        flake8 --exclude=hvoj_guard.py,css_guard.py
+        flake8 --extend-exclude=.venv,hvoj_guard.py,css_guard.py
   unit:
     runs-on: ubuntu-latest
     services:
