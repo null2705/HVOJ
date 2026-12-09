@@ -1,0 +1,54 @@
+name: HVOJ Desktop Installers
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [desktop-independent]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.label }} installer
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows EXE
+            target: --win nsis
+            artifact: windows-exe
+          - os: macos-latest
+            label: macOS DMG
+            target: --mac dmg
+            artifact: macos-dmg
+          - os: ubuntu-latest
+            label: Linux DEB
+            target: --linux deb
+            artifact: linux-deb
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - name: Checkout HVOJ
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install desktop dependencies
+        run: npm install
+      - name: Build installer
+        run: npm run dist -- ${{ matrix.target }}
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: HVOJ-Desktop-${{ matrix.artifact }}
+          path: desktop/release/*
+          if-no-files-found: error
+          retention-days: 30
